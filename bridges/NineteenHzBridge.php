@@ -104,7 +104,7 @@ class NineteenHzBridge extends BridgeAbstract
 
     public function getName()
     {
-        $listing = $this->getInput('listing') ?: 'LosAngeles';
+        $listing = $this->getInput('listing');
         foreach (self::PARAMETERS[0]['listing']['values'] as $region => $locations) {
             $location = array_search($listing, $locations, true);
             if ($location !== false) {
@@ -186,7 +186,6 @@ class NineteenHzBridge extends BridgeAbstract
         if ($filter === '') {
             return true;
         }
-        // These shortcuts enter unquoted alternatives in the site's search box.
         $alternatives = ['inland bernardino riverside', 'Tampa Petersburg', 'Dallas Worth Arlington'];
         $terms = in_array($filter, $alternatives, true) ? explode(' ', $filter) : [$filter];
         foreach ($terms as $term) {
