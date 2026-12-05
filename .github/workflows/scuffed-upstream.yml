@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: scuffed
+          ref: master
           fetch-depth: 0
           persist-credentials: false
       - id: compare
@@ -41,10 +41,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          open=$(gh api "repos/$REPO/pulls?state=open&base=scuffed&head=RSS-Bridge:master" --jq length)
+          open=$(gh api "repos/$REPO/pulls?state=open&base=master&head=RSS-Bridge:master" --jq length)
           if [ "$open" -eq 0 ]; then
-            gh api --method POST "repos/$REPO/pulls" -f head=RSS-Bridge:master -f base=scuffed \
-              -f title='Sync upstream RSS-Bridge into scuffed' \
+            gh api --method POST "repos/$REPO/pulls" -f head=RSS-Bridge:master -f base=master \
+              -f title='Sync upstream RSS-Bridge into master' \
               -f body='Review the upstream changes and the scheduled merge test before merging. Hosting uses a separately reviewed image pin.'
           fi
   test-merge:
@@ -56,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: scuffed
+          ref: master
           fetch-depth: 0
           persist-credentials: false
       - env:
