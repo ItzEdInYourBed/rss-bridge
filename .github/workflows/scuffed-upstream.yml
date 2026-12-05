@@ -1,0 +1,69 @@
+name: Review upstream RSS-Bridge updates
+on:
+  schedule:
+    - cron: '37 6 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: scuffed-upstream-review
+jobs:
+  compare:
+    if: github.repository == 'ItzEdInYourBed/rss-bridge'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      incoming: ${{ steps.compare.outputs.incoming }}
+      upstream: ${{ steps.compare.outputs.upstream }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scuffed
+          fetch-depth: 0
+          persist-credentials: false
+      - id: compare
+        run: |
+          git fetch --no-tags https://github.com/RSS-Bridge/rss-bridge.git refs/heads/master
+          echo "upstream=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo 'incoming=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'incoming=true' >> "$GITHUB_OUTPUT"
+          fi
+  propose:
+    needs: compare
+    if: needs.compare.outputs.incoming == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          open=$(gh api "repos/$REPO/pulls?state=open&base=scuffed&head=RSS-Bridge:master" --jq length)
+          if [ "$open" -eq 0 ]; then
+            gh api --method POST "repos/$REPO/pulls" -f head=RSS-Bridge:master -f base=scuffed \
+              -f title='Sync upstream RSS-Bridge into scuffed' \
+              -f body='Review the upstream changes and the scheduled merge test before merging. Hosting uses a separately reviewed image pin.'
+          fi
+  test-merge:
+    needs: compare
+    if: needs.compare.outputs.incoming == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scuffed
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          UPSTREAM: ${{ needs.compare.outputs.upstream }}
+        run: |
+          git fetch --no-tags https://github.com/RSS-Bridge/rss-bridge.git "$UPSTREAM"
+          git -c user.name=CI -c user.email=ci@localhost merge --no-commit --no-ff "$UPSTREAM"
+          php -l bridges/NineteenHzBridge.php
+          composer install --no-interaction
+          composer test
